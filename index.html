@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CheckFirst — Check a Solana token before you buy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <h1>CheckFirst</h1>
+    <p class="tagline">Paste a Solana token address. Get a plain-language check before you buy.</p>
+    <p class="attribution">Data by CoinGecko</p>
+  </header>
+
+  <section class="checker" aria-label="Token checker">
+    <label for="mintInput">Solana token address (mint)</label>
+    <div class="input-row">
+      <input id="mintInput" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+        placeholder="e.g. DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">
+      <button id="checkBtn" type="button">Check</button>
+    </div>
+    <p class="hint" id="inputError" role="alert" hidden></p>
+    <div class="examples">
+      <span>Try:</span>
+      <button type="button" class="chip" data-mint="So11111111111111111111111111111111111111112">SOL</button>
+      <button type="button" class="chip" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+      <button type="button" class="chip" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+    </div>
+  </section>
+
+  <section id="status" class="status" hidden></section>
+
+  <section id="result" class="result" hidden>
+    <div id="verdictCard" class="verdict">
+      <p class="verdict-label">Verdict</p>
+      <h2 id="verdictTitle">—</h2>
+      <p id="verdictSummary">—</p>
+      <p class="token-line"><span id="tokenName">—</span> <span id="tokenSymbol" class="muted">—</span></p>
+    </div>
+
+    <div id="sections" class="sections"></div>
+
+    <div class="actions">
+      <a id="solscanLink" class="btn-link" href="#" target="_blank" rel="noopener">View this token on Solscan ↗</a>
+    </div>
+
+    <p class="source-note" id="sourceNote"></p>
+    <p class="disclaimer">CheckFirst is a research helper, not financial advice. Always do your own research before buying any token.</p>
+  </section>
+
+  <details class="api-key">
+    <summary>CoinGecko API key (optional — raises rate limits)</summary>
+    <p>The app works without a key. If you have a CoinGecko key (for example the free Analyst key from the Long Tail Builder Kit), paste it here for higher limits and the official CoinGecko API. Your key is stored only in this browser (localStorage) and is never sent anywhere except api.coingecko.com / pro-api.coingecko.com.</p>
+    <label for="keyPlan">Key type</label>
+    <select id="keyPlan">
+      <option value="demo">Demo key — api.coingecko.com</option>
+      <option value="pro">Pro / Analyst key — pro-api.coingecko.com</option>
+    </select>
+    <label for="apiKeyInput">API key</label>
+    <div class="input-row">
+      <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your CoinGecko API key">
+      <button id="saveKeyBtn" type="button">Save</button>
+      <button id="clearKeyBtn" type="button" class="ghost">Clear</button>
+    </div>
+    <p class="hint" id="keyStatus"></p>
+  </details>
+
+  <footer>
+    <p>Data by CoinGecko · Built for the Superteam Earn “Long Tail: Consumer Apps with CoinGecko Data” hackathon.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

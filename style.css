@@ -1,0 +1,92 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #f6f7f9;
+  color: #1a1d21;
+  line-height: 1.5;
+}
+.wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+.hero h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+.tagline { font-size: 1.05rem; color: #444; margin: 0 0 4px; }
+.attribution { font-size: 0.8rem; color: #888; margin: 0; }
+.muted { color: #666; }
+
+.checker { background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; padding: 16px; margin-top: 20px; }
+.checker label { display: block; font-weight: 600; margin-bottom: 8px; }
+.input-row { display: flex; gap: 8px; }
+.input-row input, .api-key select {
+  flex: 1; min-width: 0; padding: 12px; font-size: 1rem;
+  border: 1px solid #c9ced4; border-radius: 8px; background: #fff; color: #1a1d21;
+}
+.input-row input:focus, .api-key select:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
+button {
+  padding: 12px 20px; font-size: 1rem; font-weight: 600; cursor: pointer;
+  border: none; border-radius: 8px; background: #111827; color: #fff;
+}
+button:disabled { opacity: 0.6; cursor: wait; }
+button.ghost { background: #e5e7eb; color: #111827; }
+.hint { color: #b91c1c; font-size: 0.9rem; margin: 8px 0 0; }
+.examples { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.examples span { color: #666; font-size: 0.9rem; }
+.chip { padding: 6px 14px; font-size: 0.9rem; background: #eef2ff; color: #1e40af; border: 1px solid #c7d2fe; }
+
+.status { margin-top: 16px; padding: 14px 16px; background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; }
+.status.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+
+.result { margin-top: 16px; }
+.verdict { border-radius: 12px; padding: 20px; color: #fff; }
+.verdict.ok { background: #15803d; }
+.verdict.warn { background: #b45309; }
+.verdict.bad { background: #b91c1c; }
+.verdict-label { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.verdict h2 { margin: 4px 0 6px; font-size: 1.8rem; }
+.verdict p { margin: 4px 0; }
+.token-line { font-size: 1.05rem; font-weight: 600; }
+.token-line .muted { color: rgba(255,255,255,0.8); }
+
+.sections { display: grid; gap: 12px; margin-top: 12px; }
+.section { background: #fff; border: 1px solid #e3e5e8; border-left: 5px solid #9ca3af; border-radius: 12px; padding: 14px 16px; }
+.section.ok { border-left-color: #16a34a; }
+.section.warn { border-left-color: #d97706; }
+.section.bad { border-left-color: #dc2626; }
+.section.unknown { border-left-color: #9ca3af; }
+.section-head { display: flex; align-items: baseline; gap: 8px; }
+.section-head h3 { margin: 0; font-size: 1.05rem; flex: 1; }
+.dot { font-size: 0.8rem; }
+.section.ok .dot { color: #16a34a; }
+.section.warn .dot { color: #d97706; }
+.section.bad .dot { color: #dc2626; }
+.section.unknown .dot { color: #9ca3af; }
+.pill { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; color: #374151; white-space: nowrap; }
+.section.ok .pill { background: #dcfce7; color: #166534; }
+.section.warn .pill { background: #fef3c7; color: #92400e; }
+.section.bad .pill { background: #fee2e2; color: #991b1b; }
+.section p { margin: 8px 0 0; }
+.detail { font-size: 0.85rem; color: #666; }
+.trades { list-style: none; margin: 8px 0 0; padding: 0; }
+.trades li { padding: 4px 0; border-top: 1px solid #f0f0f0; font-size: 0.95rem; }
+.trade-buy { color: #15803d; font-weight: 600; }
+.trade-sell { color: #b91c1c; font-weight: 600; }
+
+.actions { margin-top: 16px; }
+.btn-link {
+  display: inline-block; padding: 10px 16px; border-radius: 8px;
+  background: #fff; border: 1px solid #c9ced4; color: #111827; font-weight: 600; text-decoration: none;
+}
+.source-note { font-size: 0.85rem; color: #666; margin-top: 12px; }
+.disclaimer { font-size: 0.85rem; color: #888; }
+
+.api-key { margin-top: 24px; background: #fff; border: 1px solid #e3e5e8; border-radius: 12px; padding: 14px 16px; }
+.api-key summary { cursor: pointer; font-weight: 600; }
+.api-key p { font-size: 0.9rem; color: #444; }
+.api-key label { display: block; font-weight: 600; font-size: 0.9rem; margin: 10px 0 6px; }
+.api-key select { width: 100%; margin-bottom: 4px; }
+.api-key .hint { color: #666; }
+
+footer { margin-top: 32px; font-size: 0.85rem; color: #888; text-align: center; }
+@media (max-width: 560px) {
+  .hero h1 { font-size: 1.6rem; }
+  .input-row { flex-direction: column; }
+  .input-row button { width: 100%; }
+}
