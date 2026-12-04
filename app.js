@@ -294,7 +294,7 @@ async function checkToken(mint) {
     top10Share = (sum / totalSupply) * 100;
   }
 
-  return { token: t, pools, topPool, recentTrades, authority, top10Share, sourceLabel: usedSource.label, fallbackNote };
+  return { token: t, pools, topPool, recentTrades, authority, top10Share, sourceLabel: tokenSource.label, fallbackNote };
 }
 
 /* ---------- build the sections ---------- */

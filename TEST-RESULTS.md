@@ -52,7 +52,43 @@ end to end in a real browser — and that path was broken from the start:
    they no longer score "no pools found" as 2 risk points.
 
 **Live re-test after redeploy (real browser, deployed Pages URL — no
-fixtures):** recorded below once run.
+fixtures):** the first redeploy (commit 50fa2e5) was itself broken — see
+below. The corrected redeploy's live re-test is recorded at the end of
+this section.
+
+### Second bug found during the Dec 4 live re-test (same day)
+
+The redeployed demo (commit 50fa2e5) still failed in a real browser:
+SOL first showed "No token found" (a stale cached copy, right at the
+build boundary), then "Could not reach the data providers". The
+deployment itself was verified correct (Pages build #2 succeeded in
+36 s; the served app.js contained the new code), and the GeckoTerminal
+API answered correctly when loaded directly — so the failure was in
+the app: the fix had renamed the data-source variable from
+`usedSource` to `tokenSource` in `checkToken`, but the `return`
+statement at the end of the function still read `usedSource.label`.
+Every successful token lookup therefore threw a `ReferenceError` just
+before rendering, and the generic error message hid it.
+`node --check` cannot catch this (it only checks syntax), which is
+why it slipped through.
+
+Fixed the same day (one line: `usedSource.label` →
+`tokenSource.label`), then verified the real code path end to end
+before redeploying — with a Node harness that loads the actual
+app.js with DOM stubs and runs live checks (no fixtures):
+
+| Token | GT token | GT pools | GT trades | Mint / Freeze (Solana RPC) | Holders | Verdict |
+|---|---|---|---|---|---|---|
+| SOL | 200 | 200 | 200 | loaded, both revoked | Not loaded (RPC 429 from this VM) | **Looks OK** — $68.39, +3.4% 24h |
+| USDC | 200 | 200 | 200 | loaded, stablecoin rule fired (Circle) | Not loaded (RPC 429 from this VM) | **Looks OK** — USD Coin |
+| BONK | 200 | 200 | 200 | loaded, both revoked | Not loaded (RPC 429 from this VM) | **Looks OK** — Bonk |
+| `111…111` (not a token) | JSON 404 | — | — | — | — | Correctly shows "No token found at that address" |
+
+The error separation now works as designed: a genuine JSON 404 says
+"no token found"; any other failure says "the data provider is busy".
+The holder-concentration section still shows "Not loaded" from this
+VM (public Solana RPC 429s `getTokenLargestAccounts` from this shared
+IP); it degrades as designed with 0 points.
 
 ---
 
