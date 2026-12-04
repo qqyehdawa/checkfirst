@@ -90,6 +90,27 @@ The holder-concentration section still shows "Not loaded" from this
 VM (public Solana RPC 429s `getTokenLargestAccounts` from this shared
 IP); it degrades as designed with 0 points.
 
+### Live re-test of the corrected redeploy (real browser, deployed Pages URL, 4 Dec 2026 ~12:20–12:22 CST)
+
+- The deployed app.js was confirmed to contain the fix
+  (`tokenSource.label`).
+- SOL: **Looks OK** — $68.39, +3.4% in 24h, market value $948,240,940.
+- USDC: **Looks OK** — $1.00, +0.3% in 24h, market value
+  $68,551,937,093.
+- BONK: first attempt showed "The data provider is busy right now"
+  (a transient rate-limit); one retry a minute later: **Looks OK** —
+  $0.00000203, −5.0% in 24h, market value $178,493,186.
+- `111…111` (not a token): correctly shows "No token found at that
+  address." `notanaddress123`: correctly shows the inline format error.
+- In this cloud browser, all three Solana-RPC sections (mint
+  authority, freeze authority, holder data) showed "Not loaded" for
+  every token — the public RPC rate-limits this shared browser IP.
+  They degrade as designed (clear message, 0 points) and do not block
+  the verdict. From the VM's own network the same day, mint/freeze
+  authority loaded fine (see the Node smoke test above), so this is
+  IP-dependent, not a code problem; a normal browser usually loads
+  them.
+
 ---
 
 Tested Dec 3 2026 in a clean directory containing only the app files,
