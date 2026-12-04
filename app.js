@@ -1,16 +1,22 @@
 /* CheckFirst — pre-swap token check for Solana.
- * Data sources:
+ * Data sources (verified live in a real browser, 4 Dec 2026):
  *  - With a CoinGecko API key: CoinGecko API (Demo: api.coingecko.com,
- *    Pro/Analyst: pro-api.coingecko.com), onchain endpoints.
+ *    Pro/Analyst: pro-api.coingecko.com), onchain endpoints
+ *    (/onchain/networks/solana/...). Fallback: GeckoTerminal.
  *  - Without a key: GeckoTerminal public API (api.geckoterminal.com),
  *    CoinGecko's own onchain data product — same dataset, no key needed.
- *    (api.coingecko.com onchain endpoints now require a key, so a keyless
- *    demo cannot use them; see README.)
+ *    NOTE: GeckoTerminal paths are /networks/solana/... — they do NOT
+ *    contain "/onchain/" (that segment belongs to CoinGecko's API only).
+ *    The first version used /onchain/ on GeckoTerminal and got an HTML 404
+ *    for every token; fixed 4 Dec 2026. Keyless api.coingecko.com onchain
+ *    endpoints return 401, so they are only a fallback when keyless.
  *  - Solana public JSON-RPC (api.mainnet-beta.solana.com, no key):
  *    mint/freeze authority (getAccountInfo) and holder concentration
  *    (getTokenLargestAccounts).
  * No market data is ever invented or hard-coded. If a call fails, the
- * section shows "couldn't load" and is left out of the verdict.
+ * section shows "couldn't load" and is left out of the verdict (0 points).
+ * A token is only called "not found" when a source answers with a JSON 404;
+ * any other failure means "the data provider is busy, try again later".
  */
 
 'use strict';
@@ -53,18 +59,36 @@ function saveKey(key, plan) {
   } catch (_) {}
 }
 
-/* ---------- data-source selection ---------- */
-function dataSource() {
+/* ---------- data-source selection ----------
+ * Each source knows its own URL shapes: CoinGecko onchain endpoints live
+ * under /onchain/networks/..., GeckoTerminal's under /networks/... .
+ * Keyed: CoinGecko first, GeckoTerminal as fallback. Keyless: GeckoTerminal
+ * first (keyless CoinGecko onchain endpoints return 401), CoinGecko keyless
+ * as a fallback in case it ever reopens. */
+function marketSources() {
   const { key, plan } = loadKey();
+  const cgBase = plan === 'pro' ? CG_PRO_BASE : CG_DEMO_BASE;
+  const cgKeyHeader = plan === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
+  const cg = (headers, keyed, label) => ({
+    label, base: cgBase, headers, keyed,
+    tokenUrl: (mint) => `${cgBase}/onchain/networks/solana/tokens/${mint}`,
+    poolsUrl: (mint) => `${cgBase}/onchain/networks/solana/tokens/${mint}/pools`,
+    tradesUrl: (addr) => `${cgBase}/onchain/networks/solana/pools/${addr}/trades`,
+  });
+  const gt = {
+    label: 'GeckoTerminal (CoinGecko onchain data)',
+    base: GT_BASE, headers: {}, keyed: false,
+    tokenUrl: (mint) => `${GT_BASE}/networks/solana/tokens/${mint}`,
+    poolsUrl: (mint) => `${GT_BASE}/networks/solana/tokens/${mint}/pools`,
+    tradesUrl: (addr) => `${GT_BASE}/networks/solana/pools/${addr}/trades`,
+  };
   if (key) {
-    return {
-      label: plan === 'pro' ? 'CoinGecko Pro API' : 'CoinGecko Demo API',
-      base: plan === 'pro' ? CG_PRO_BASE : CG_DEMO_BASE,
-      headers: { [plan === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key']: key },
-      keyed: true,
-    };
+    return [
+      cg({ [cgKeyHeader]: key }, true, plan === 'pro' ? 'CoinGecko Pro API' : 'CoinGecko Demo API'),
+      gt,
+    ];
   }
-  return { label: 'GeckoTerminal (CoinGecko onchain data)', base: GT_BASE, headers: {}, keyed: false };
+  return [gt, cg({}, false, 'CoinGecko keyless API')];
 }
 
 /* ---------- helpers ---------- */
@@ -181,45 +205,77 @@ function scoreVerdict(checks) {
 }
 
 /* ---------- main check ---------- */
-async function checkToken(mint) {
-  const ds = dataSource();
-  const headers = { Accept: 'application/json', ...ds.headers };
-  let fallbackNote = '';
+/* Try each source in order for the token lookup. A token is only "not
+ * found" when a source answers with a JSON 404 (a parsed JSON body and
+ * status 404) — that is what GeckoTerminal returns for a genuinely
+ * nonexistent token. Any other failure (401/403/429/5xx, network error,
+ * timeout, or a non-JSON error page such as an HTML 404) means the data
+ * provider is busy, never "no such token". */
+async function fetchToken(mint, sources) {
+  let sawJson404 = false;
+  let sawRateLimit = false;
+  let sawKeyError = false;
+  for (const src of sources) {
+    const r = await fetchWithRetry(src.tokenUrl(mint), { headers: { Accept: 'application/json', ...src.headers } });
+    if (r && r.ok && r.json && r.json.data) return { res: r, source: src };
+    if (!r) continue;
+    if (r.status === 404 && r.json) sawJson404 = true;
+    if (r.status === 429) sawRateLimit = true;
+    if ((r.status === 401 || r.status === 403) && src.keyed) sawKeyError = true;
+  }
+  if (sawKeyError) throw new Error('KEY_ERROR');
+  if (sawJson404) throw new Error('NOT_FOUND');
+  if (sawRateLimit) throw new Error('RATE_LIMIT');
+  throw new Error('SOURCE_BUSY');
+}
 
-  // 1) Token data (price, supply, name). If the keyed CoinGecko call fails,
-  //    fall back to keyless GeckoTerminal so the page still works.
-  let tokenRes = await fetchWithRetry(`${ds.base}/onchain/networks/solana/tokens/${mint}`, { headers });
-  let usedSource = ds;
-  if (!tokenRes.ok && ds.keyed) {
-    const fb = await fetchWithRetry(`${GT_BASE}/onchain/networks/solana/tokens/${mint}`, {});
-    if (fb.ok) {
-      tokenRes = fb;
-      usedSource = { label: 'GeckoTerminal (CoinGecko onchain data)', base: GT_BASE, headers: {}, keyed: false };
-      fallbackNote = 'Your CoinGecko key did not work for this lookup, so the check ran on the keyless GeckoTerminal feed instead. ';
+/* Pools: first source with real data wins; no data anywhere means the
+ * pool checks are skipped (0 points), never scored as high risk. */
+async function fetchPools(mint, sources) {
+  for (const src of sources) {
+    const r = await fetchWithRetry(src.poolsUrl(mint), { headers: { Accept: 'application/json', ...src.headers } });
+    if (r && r.ok && r.json && Array.isArray(r.json.data) && r.json.data.length) {
+      return { pools: r.json.data, source: src };
     }
   }
-  if (!tokenRes.ok || !tokenRes.json || !tokenRes.json.data) {
-    const status = tokenRes ? tokenRes.status : 0;
-    if (status === 404) throw new Error('NOT_FOUND');
-    if (status === 401 || status === 403) throw new Error('KEY_ERROR');
-    if (status === 429) throw new Error('RATE_LIMIT');
-    throw new Error('NETWORK');
+  return { pools: [], source: null };
+}
+
+/* Recent trades from the top pool (nice-to-have; failure is non-fatal). */
+async function fetchTrades(poolAddress, sources) {
+  for (const src of sources) {
+    const r = await fetchWithRetry(src.tradesUrl(poolAddress), { headers: { Accept: 'application/json', ...src.headers } });
+    if (r && r.ok && r.json && Array.isArray(r.json.data)) return r.json.data.slice(0, 5);
+  }
+  return [];
+}
+
+async function checkToken(mint) {
+  const sources = marketSources();
+  const primary = sources[0];
+
+  // 1) Token data (price, supply, name), trying each source in order.
+  const { res: tokenRes, source: tokenSource } = await fetchToken(mint, sources);
+  let fallbackNote = '';
+  if (tokenSource !== primary) {
+    fallbackNote = primary.keyed
+      ? 'Your CoinGecko key did not work for this lookup, so the check ran on the keyless GeckoTerminal feed instead. '
+      : 'The first data source did not answer for this lookup, so the check ran on the backup feed instead. ';
   }
   const t = tokenRes.json.data.attributes;
   const price = parseFloat(t.price_usd);
   const totalSupply = parseFloat(t.normalized_total_supply || t.total_supply);
 
-  // 2) Top pools (liquidity, age, 24h change, buy/sell) — same source.
-  let pools = [];
-  const poolsRes = await fetchWithRetry(`${usedSource.base}/onchain/networks/solana/tokens/${mint}/pools`, { headers: usedSource.headers });
-  if (poolsRes.ok && poolsRes.json && Array.isArray(poolsRes.json.data)) pools = poolsRes.json.data;
+  // 2) Top pools (liquidity, age, 24h change, buy/sell). Try the token's
+  //    source first, then the other source; no pools anywhere = skipped.
+  const poolsFirst = [tokenSource, ...sources.filter((s) => s !== tokenSource)];
+  const { pools } = await fetchPools(mint, poolsFirst);
   const topPool = pools[0] ? pools[0].attributes : null;
 
   // 3) Recent trades from the top pool (nice-to-have; failure is non-fatal).
   let recentTrades = [];
-  if (topPool) {
-    const tr = await fetchWithRetry(`${usedSource.base}/onchain/networks/solana/pools/${pools[0].attributes.address}/trades`, { headers: usedSource.headers });
-    if (tr.ok && tr.json && Array.isArray(tr.json.data)) recentTrades = tr.json.data.slice(0, 5);
+  if (topPool && pools[0].attributes.address) {
+    recentTrades = await fetchTrades(pools[0].attributes.address, poolsFirst);
   }
 
   // 4) Solana RPC: mint/freeze authority + holder concentration (parallel).
@@ -258,9 +314,10 @@ function buildSections(d) {
     detail: `Market value: ${fmtUsd(parseFloat(t.market_cap_usd) || parseFloat(t.fdv_usd))} · 24h trading volume: ${fmtUsd(t.volume_usd ? parseFloat(t.volume_usd.h24) : null)}`,
   });
 
-  // 2. Liquidity
+  // 2. Liquidity — no pool data means the check is skipped (0 points),
+  //    never scored as high risk: "could not load" is not "no liquidity".
   if (!topPool) {
-    checks.push({ title: 'Liquidity', status: 'bad', points: 2, text: 'No trading pool was found for this token, so it may be very hard to buy or sell.', detail: 'Source: CoinGecko onchain pools' });
+    checks.push({ title: 'Liquidity', status: 'unknown', points: 0, text: 'Trading pool data could not be loaded right now — this check was skipped, and it does not count for or against the token.', detail: '' });
   } else {
     const liq = parseFloat(topPool.reserve_in_usd);
     const liqPts = liq >= 100000 ? 0 : liq >= 10000 ? 1 : 2;
@@ -430,6 +487,7 @@ async function runCheck() {
     if (e.message === 'NOT_FOUND') showError('No token found at that address. Double-check the address and try again.');
     else if (e.message === 'KEY_ERROR') showError('The CoinGecko API key was rejected. Check the key, or clear it to use the keyless feed.');
     else if (e.message === 'RATE_LIMIT') showError('The data provider is busy (rate limit). Wait a minute and try again — no made-up numbers are shown.');
+    else if (e.message === 'SOURCE_BUSY') showError('The data provider is busy right now — please try again in a minute. Nothing was made up, and the token was not judged.');
     else showError('Could not reach the data providers. Check your connection and try again.');
   } finally {
     checkBtn.disabled = false;

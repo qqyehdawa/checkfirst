@@ -64,19 +64,28 @@ Every market number on screen comes from CoinGecko's onchain data
   `https://api.coingecko.com/api/v3` with header `x-cg-demo-api-key`,
   Pro / Analyst keys use `https://pro-api.coingecko.com/api/v3` with
   header `x-cg-pro-api-key`. This is the path the Builder Kit recipe
-  demonstrates.
+  demonstrates. If the keyed call fails, the app falls back to the
+  keyless GeckoTerminal feed and says so.
 - **Without a key (default, so the live demo works for judges):** the
   GeckoTerminal public API, `https://api.geckoterminal.com/api/v2` —
-  CoinGecko's own onchain data product, no key required. If a saved key
-  ever fails (401/403/429), the app falls back to this feed and says so.
+  CoinGecko's own onchain data product, no key required. GeckoTerminal
+  paths are `/networks/solana/...` — they do NOT contain `/onchain/`
+  (that segment belongs to CoinGecko's API only).
 
 Why the fallback exists: as of December 2026 the keyless
 `api.coingecko.com` onchain endpoints return `401 — Requests without API
-key are not allowed for this endpoint`, so a keyless demo cannot use them
-anymore (verified live, Dec 3 2026). The GeckoTerminal feed serves the
-same onchain dataset without a key, which keeps the public demo working.
-Attribution “Data by CoinGecko” is shown in the header, next to the
-results, and in the footer.
+key are not allowed for this endpoint` (verified live in a real browser,
+Dec 4 2026 — the token endpoint too), so a keyless demo cannot use them.
+The GeckoTerminal feed serves the same onchain dataset without a key,
+which keeps the public demo working. Attribution “Data by CoinGecko” is
+shown in the header, next to the results, and in the footer.
+
+> **Fixed Dec 4, 2026:** the first release called GeckoTerminal with
+> CoinGecko's `/onchain/` path segment, which returns an HTML 404 for
+> every token — so the deployed demo showed "No token found" for SOL,
+> USDC and BONK in a real browser. The paths are now correct per source,
+> sources fall back to each other, and only a JSON 404 means "no token
+> found" — any other failure says the data provider is busy instead.
 
 If any call fails or is rate-limited, the affected section shows
 “couldn't load” and is left out of the verdict — the app never shows
@@ -138,6 +147,12 @@ HTTP (as GitHub Pages serves it) and driven in headless Chrome:
   “Looks OK”. A nonsense address (`notanaddress123`) shows an inline
   “not a Solana address” error and fetches nothing. See
   `TEST-RESULTS.md` for the exact numbers per run.
+- **Dec 4, 2026 correction:** those runs used pre-fetched real payloads
+  served to the browser — they never exercised the app's live keyless
+  code path in a real browser, and the deployed demo was in fact broken
+  (wrong GeckoTerminal paths, see above) until the Dec 4 fix. The
+  redeployed demo was re-tested live in a real browser at the deployed
+  GitHub Pages URL with no fixtures; results are in `TEST-RESULTS.md`.
 - **Known test-environment limitation:** this VM shares one egress IP
   whose GeckoTerminal quota is tiny, so live browser runs there hit
   intermittent 404/429 waves, and the public Solana RPC rate-limits

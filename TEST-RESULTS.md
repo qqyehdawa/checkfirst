@@ -1,5 +1,61 @@
 # CheckFirst — Test Results
 
+## 4 Dec 2026 — CORRECTION: runs 1–4 never tested the live keyless path, and the deployed demo was broken
+
+**Read this first — it corrects the record below.** Runs 1–4 (3 Dec) tested
+the app's parsing, scoring and rendering with pre-fetched real API payloads
+served to the browser. They did NOT test the app's live keyless code path
+end to end in a real browser — and that path was broken from the start:
+
+- The app called GeckoTerminal with CoinGecko's `/onchain/` path segment
+  (`api.geckoterminal.com/api/v2/onchain/networks/...`). GeckoTerminal has
+  no such route: it returns an HTML 404 page ("The page you were looking
+  for doesn't exist") for every token.
+- The app treated ANY 404 as "no such token", so in a real browser SOL,
+  USDC and BONK all showed "No token found at that address" — confirmed
+  4 Dec 2026 in a real browser, and on the live demo four times that
+  morning.
+- The "4 clean passes" below are therefore passes of parsing, scoring and
+  rendering only, NOT of the live demo. The live demo had never once
+  returned a verdict in a real browser before this fix.
+
+**Verified live in a real browser, 4 Dec 2026 (~03:55 UTC):**
+
+- Keyless CoinGecko token endpoint (`api.coingecko.com/api/v3/onchain/
+  networks/solana/tokens/...`) → 401 JSON: "Requests without API key are
+  not allowed for this endpoint." Keyless CoinGecko pools → 401 too. (This
+  supersedes the 3 Dec note below claiming the keyless token endpoint
+  returned 200 — as of 4 Dec it does not, in a real browser.)
+- GeckoTerminal with the WRONG `/onchain/` path → HTML 404 page.
+- GeckoTerminal with the CORRECT paths (`/api/v2/networks/solana/
+  tokens/...`, `.../tokens/.../pools`) → valid live JSON: SOL "Wrapped SOL"
+  $68.39, BONK "Bonk" $0.0000204, SOL pools non-empty (first pool
+  "MONERO / SOL").
+- A genuinely nonexistent token on the correct GeckoTerminal path → JSON
+  404: `{"errors":[{"status":"404","title":"Not Found"}]}` — a clean,
+  machine-readable "not found" signal, distinct from the HTML 404 of a
+  wrong route.
+
+**Fix applied 4 Dec 2026 (app.js):**
+
+1. GeckoTerminal now uses its real paths (`/networks/solana/...`, no
+   `/onchain/`); CoinGecko keeps `/onchain/networks/solana/...`.
+2. Sources are tried in order with a real fallback: keyed = CoinGecko
+   first, GeckoTerminal second; keyless = GeckoTerminal first, keyless
+   CoinGecko second.
+3. Errors are separated: only a JSON 404 means "no token found"; any
+   other failure (401/403/429/5xx, network error, HTML error page) shows
+   "the data provider is busy right now — please try again in a minute"
+   and never judges the token.
+4. If pool data cannot be loaded from any source, the liquidity, pool-age
+   and buy/sell checks show "not loaded, skipped" and score 0 points —
+   they no longer score "no pools found" as 2 risk points.
+
+**Live re-test after redeploy (real browser, deployed Pages URL — no
+fixtures):** recorded below once run.
+
+---
+
 Tested Dec 3 2026 in a clean directory containing only the app files,
 served over HTTP (`python3 -m http.server`, as GitHub Pages serves it)
 and driven in headless Chrome (Google Chrome 158 via playwright-core).
